@@ -1,0 +1,305 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+
+const photos = [
+  { src: "https://i.postimg.cc/tRrRbx6b/Snapchat-1222784673.jpg", caption: "Us? 🥺" },
+  { src: "https://i.postimg.cc/7hXnsNt5/Snapchat-1963261135.jpg", caption: "Extra flowers 💐" },
+  { src: "https://i.postimg.cc/q7nXVrDx/Snapchat-963528480.jpg", caption: "A little surprise 🎁" },
+  { src: "https://i.postimg.cc/nrVvDDF3/Snapchat-287615591.jpg", caption: "My favorite moments 💞" },
+];
+
+const emojis = ["💘", "🌹", "💋", "💝", "💕", "🥰"];
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function FloatingHearts({ burst = false }) {
+  const hearts = useMemo(() => Array.from({ length: burst ? 90 : 36 }, (_, i) => i), [burst]);
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+      {hearts.map((h) => (
+        <motion.div
+          key={h}
+          initial={{ y: "110%", x: `${Math.random() * 100}%`, opacity: 0, scale: 0.8 + Math.random() * 0.6 }}
+          animate={{ y: "-20%", opacity: [0, 1, 1, 0], rotate: [0, 10, -10, 0] }}
+          transition={{ duration: (burst ? 3.5 : 7) + Math.random() * (burst ? 2 : 6), repeat: Infinity, delay: Math.random() * 3 }}
+          className="absolute text-xl sm:text-2xl"
+        >
+          💗
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
+function Typewriter({ text, speed = 28 }) {
+  const [shown, setShown] = useState("");
+  useEffect(() => {
+    let i = 0;
+    setShown("");
+    const t = setInterval(() => {
+      i += 1;
+      setShown(text.slice(0, i));
+      if (i >= text.length) clearInterval(t);
+    }, speed);
+    return () => clearInterval(t);
+  }, [text, speed]);
+  return <p className="whitespace-pre-line">{shown}</p>;
+}
+
+function AutoPhotoSlider({ photos }) {
+  const ref = useRef(null);
+  const [idx, setIdx] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !photos.length) return;
+    const t = setInterval(() => {
+      const n = (idx + 1) % photos.length;
+      setIdx(n);
+      const card = el.children[n];
+      if (card) card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }, 2500);
+    return () => clearInterval(t);
+  }, [idx, photos.length]);
+
+  return (
+    <div>
+      <div ref={ref} className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2">
+        {photos.map((p, i) => (
+          <motion.div key={i} className="min-w-[85%] snap-center relative" animate={idx === i ? { scale: [1, 1.02, 1] } : { scale: 1 }} transition={{ duration: 0.8 }}>
+            <img src={p.src} alt={`memory-${i}`} className="w-full rounded-2xl border border-pink-100 shadow-md" />
+            <div className="absolute inset-x-2 bottom-2 bg-white/80 backdrop-blur rounded-xl px-3 py-2 text-sm text-pink-700 shadow">{p.caption}</div>
+          </motion.div>
+        ))}
+      </div>
+      <p className="text-xs text-pink-500 mt-2">Auto sliding 💕 • You can also swipe ➜</p>
+    </div>
+  );
+}
+
+function MemoryGame({ onNext }) {
+  const [deck, setDeck] = useState(() => shuffle([...emojis, ...emojis]).map((v, i) => ({ id: i, v, open: false, matched: false })));
+  const [selected, setSelected] = useState([]);
+  const [moves, setMoves] = useState(0);
+
+  useEffect(() => {
+    if (selected.length !== 2) return;
+    setMoves((m) => m + 1);
+    const [a, b] = selected;
+    if (deck[a].v === deck[b].v) {
+      setDeck((d) => d.map((c, i) => (i === a || i === b ? { ...c, matched: true } : c)));
+      setSelected([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      setDeck((d) => d.map((c, i) => (i === a || i === b ? { ...c, open: false } : c)));
+      setSelected([]);
+    }, 700);
+    return () => clearTimeout(t);
+  }, [selected, deck]);
+
+  const allMatched = deck.every((c) => c.matched);
+  const flip = (i) => {
+    if (deck[i].open || deck[i].matched || selected.length === 2) return;
+    setDeck((d) => d.map((c, idx) => (idx === i ? { ...c, open: true } : c)));
+    setSelected((s) => [...s, i]);
+  };
+  const reset = () => {
+    setDeck(shuffle([...emojis, ...emojis]).map((v, i) => ({ id: i, v, open: false, matched: false })));
+    setSelected([]);
+    setMoves(0);
+  };
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-2xl text-pink-600" style={{ fontFamily: "cursive" }}>Valentine Memory Match 🎮</h2>
+      <p className="text-pink-700">Moves: {moves}</p>
+      <div className="grid grid-cols-4 gap-2">
+        {deck.map((c, i) => (
+          <button key={c.id} onClick={() => flip(i)} className="h-16 rounded-2xl bg-white shadow border border-pink-100 text-2xl">{c.open || c.matched ? c.v : "❔"}</button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Button onClick={reset} className="rounded-2xl bg-pink-500 hover:bg-pink-600">Reset Game</Button>
+        <Button onClick={onNext} disabled={!allMatched} className="rounded-2xl bg-pink-400 hover:bg-pink-500">Next</Button>
+      </div>
+    </div>
+  );
+}
+
+export default function ValentinesWebsite() {
+  const [step, setStep] = useState(0);
+  const [startPos, setStartPos] = useState({ x: 50, y: 75 });
+  const [startTeleports, setStartTeleports] = useState(0);
+  const [startScale, setStartScale] = useState(1);
+  const [caught, setCaught] = useState(false);
+  const [decoys, setDecoys] = useState([]);
+  const [prankMsg, setPrankMsg] = useState("");
+  const [loveMeter, setLoveMeter] = useState(50);
+  const [secretOpen, setSecretOpen] = useState(false);
+
+  const jumpButton = () => {
+    const next = startTeleports + 1;
+    setStartTeleports(next);
+    setStartScale(Math.max(0.6, 1 - next * 0.025));
+    setStartPos({ x: 6 + Math.random() * 88, y: 16 + Math.random() * 72 });
+    setDecoys(Array.from({ length: 3 }, () => ({ x: 6 + Math.random() * 88, y: 16 + Math.random() * 72 })));
+    const msgs = ["Nope 😜", "Too slow 😂", "Catch me if you can 😈", "Almost 😏"];
+    setPrankMsg(msgs[Math.floor(Math.random() * msgs.length)]);
+  };
+
+  return (
+    <div className="min-h-screen bg-pink-50 text-pink-900 p-4 sm:p-6 relative">
+      <FloatingHearts burst={step >= 5} />
+      <div className="max-w-md mx-auto space-y-4 relative z-10">
+        <AnimatePresence mode="wait">
+          {step === 0 && (
+            <motion.div key="load" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <Card className="rounded-2xl shadow-xl border-pink-200">
+                <CardContent className="p-8 text-center">
+                  <div className="text-6xl">💖</div>
+                  <h1 className="text-2xl text-pink-600" style={{ fontFamily: "cursive" }}>A Valentine Moment</h1>
+                  <p className="text-pink-500">A Valentine Moment is being prepared for you...</p>
+                  <p className="text-xs text-pink-400 mt-2">(Catch the button 😄)</p>
+                </CardContent>
+              </Card>
+
+              <button
+                className="fixed z-20 px-5 py-2 rounded-2xl bg-pink-500 text-white shadow-xl transition-all duration-150"
+                style={{ left: `${startPos.x}%`, top: `${startPos.y}%`, transform: `translate(-50%,-50%) scale(${startScale})` }}
+                onMouseEnter={() => { if (startTeleports < 14) jumpButton(); }}
+                onTouchStart={(e) => { e.preventDefault(); if (startTeleports < 14) jumpButton(); }}
+                onClick={() => {
+                  if (startTeleports < 14) {
+                    jumpButton();
+                  } else {
+                    setCaught(true);
+                    setDecoys([]);
+                    setPrankMsg("You got me 😳💘");
+                    setTimeout(() => setStep(1), 700);
+                  }
+                }}
+              >
+                {startTeleports < 14 ? "Start 💘" : "You caught me 😳"}
+              </button>
+
+              {startTeleports < 14 && decoys.map((d, i) => (
+                <button key={`decoy-${i}`} className="fixed z-10 px-4 py-2 rounded-2xl bg-pink-300 text-white/90 shadow-md pointer-events-none" style={{ left: `${d.x}%`, top: `${d.y}%`, transform: "translate(-50%,-50%)" }}>
+                  Start 💘
+                </button>
+              ))}
+
+              {prankMsg && (
+                <div className="fixed left-1/2 top-[12%] -translate-x-1/2 z-30 bg-white/90 text-pink-600 px-4 py-2 rounded-full shadow-md text-sm">
+                  {prankMsg}
+                </div>
+              )}
+
+              {caught && (
+                <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-30">
+                  <motion.div initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.2, 1], opacity: [0, 1, 0] }} transition={{ duration: 0.8 }} className="text-5xl">💥💖💘</motion.div>
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {step === 1 && (
+            <motion.div key="q" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+              <Card className="rounded-2xl shadow-xl border-pink-200">
+                <CardContent className="p-6 text-center space-y-3">
+                  <h1 className="text-3xl text-pink-600" style={{ fontFamily: "cursive" }}>Will You Be My Valentine? 💘</h1>
+                  <p className="text-pink-700">A little reminder of what this day feels like with you.</p>
+                  <Button onClick={() => setStep(2)} className="rounded-2xl bg-pink-500 hover:bg-pink-600">Open This</Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {step === 2 && (
+            <motion.div key="note" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+              <Card className="rounded-2xl shadow-xl border-pink-200">
+                <CardContent className="p-6 space-y-3">
+                  <h2 className="text-2xl text-pink-600" style={{ fontFamily: "cursive" }}>A Valentine Note 💌</h2>
+                  <Typewriter text={`Hey Puchkiii,\n\nEvery small moment with you feels softer, warmer, and brighter. This page is a tiny reminder that you are appreciated more than words can say.\n\nAlways 💕 — Puchku`} speed={24} />
+                  <Button onClick={() => setStep(3)} className="rounded-2xl bg-pink-500 hover:bg-pink-600">Next</Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {step === 3 && (
+            <motion.div key="game" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+              <Card className="rounded-2xl shadow-xl border-pink-200"><CardContent className="p-6"><MemoryGame onNext={() => setStep(4)} /></CardContent></Card>
+            </motion.div>
+          )}
+
+          {step === 4 && (
+            <motion.div key="photos" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+              <Card className="rounded-2xl shadow-xl border-pink-200">
+                <CardContent className="p-6 space-y-3">
+                  <h2 className="text-2xl text-pink-600" style={{ fontFamily: "cursive" }}>Some Random Thoughts 💭</h2>
+                  <AutoPhotoSlider photos={photos} />
+                  <Button onClick={() => setStep(5)} className="rounded-2xl bg-pink-500 hover:bg-pink-600">Next</Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {step === 5 && (
+            <motion.div key="final" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+              <Card className="rounded-2xl shadow-xl border-pink-200 bg-pink-100">
+                <CardContent className="p-6 text-center space-y-4">
+                  <h2 className="text-2xl text-pink-700" style={{ fontFamily: "cursive" }}>One Last Valentine Thought 💝</h2>
+                  <p className="text-pink-800">No big speeches — just a simple truth: you make ordinary moments feel special.</p>
+                  <div className="bg-white/70 rounded-2xl p-3 text-left">
+                    <p className="text-sm text-pink-700 mb-2">How much do you love me? 😄</p>
+                    <input type="range" min="0" max="100" value={loveMeter} onChange={(e) => setLoveMeter(Number(e.target.value))} className="w-full" />
+                    <p className="text-sm text-pink-600 mt-1">Love meter: {loveMeter}% {loveMeter === 100 ? "💘" : ""}</p>
+                  </div>
+                  {loveMeter === 100 && <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="text-pink-700 text-sm">I knew it 😄💘</motion.div>}
+                  <button onClick={() => setSecretOpen((v) => !v)} className="text-xs text-pink-500 underline">Don’t click this 😈</button>
+                  {secretOpen && <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-xl p-3 text-sm text-pink-700">Plot twist: You survived the prank button 😂❤️</motion.div>}
+                  <Button onClick={() => setStep(6)} className="rounded-2xl bg-pink-500 hover:bg-pink-600">The End 💝</Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {step === 6 && (
+            <motion.div key="twist" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+              <Card className="rounded-2xl shadow-xl border-pink-200">
+                <CardContent className="p-6 text-center space-y-3">
+                  <h2 className="text-2xl text-pink-600" style={{ fontFamily: "cursive" }}>Wait… one more thing 🥺</h2>
+                  <Typewriter text={`Even after all the pranks…\nI hope this made you smile today.\n\nHappy Valentine’s Day 💗`} speed={26} />
+                  <Button onClick={() => setStep(7)} className="rounded-2xl bg-pink-500 hover:bg-pink-600">One last letter 💌</Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {step === 7 && (
+            <motion.div key="final-letter" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+              <Card className="rounded-2xl shadow-xl border-pink-200 bg-pink-50">
+                <CardContent className="p-6 space-y-3">
+                  <h2 className="text-2xl text-pink-700 text-center" style={{ fontFamily: "cursive" }}>A Letter From My Heart 💌</h2>
+                  <Typewriter text={`Hey Puchkiii,\n\nI know I joke around and annoy you sometimes… but the truth is, I really care about you.\n\nYou make simple days feel special, and even small moments with you stay in my mind for a long time. I don’t always say it perfectly, but I genuinely feel lucky that you’re here.\n\nIf this little website made you smile even once, then it did its job.\n\nAlways yours 💕\n— Puchku`} speed={22} />
+                  <div className="flex justify-center pt-2">
+                    <Button onClick={() => { setStep(1); setLoveMeter(50); setSecretOpen(false); }} className="rounded-2xl bg-pink-500 hover:bg-pink-600">Restart 💘</Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
